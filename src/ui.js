@@ -2,11 +2,10 @@
 import { ENTITY, MODES, PRESETS, run, sanitize, decision, isModelTagged, indexAt, stageLabel } from './model.js';
 import { I18N, LANGS } from './i18n.js';
 import { renderSchematic } from './schematic.js';
-import { renderCharts } from './charts.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const PLAY_SECONDS = 12; // a full run at 1×
+const PLAY_SECONDS = 24; // a full run at 1× (slowed so students can follow)
 
 const S = {
   view: 'sim', mode: 'local', entity: 'intermediateRisk', params: {}, arm: 'untreated', idx: 0, playing: false, speed: 1,
@@ -14,7 +13,6 @@ const S = {
   quiz: { filter: 'all', i: 0, picked: null, checked: false, score: 0, answered: 0 },
 };
 let RES = null;
-let chartCtl = null;
 let raf = null;
 
 const T = () => I18N[S.lang];
@@ -250,14 +248,6 @@ function renderSim(keepLayout = false) {
           <div class="card"><h3>${esc(t.ui.log)}</h3><ol class="log" id="log"></ol></div>
         </div>
       </div>
-      <div class="card charts-card">
-        <div class="charts-head">
-          <h3>${esc(t.ui.charts)}</h3>
-          <div class="legend"><span><i class="sw untreated"></i><span id="legU"></span></span><span><i class="sw treated"></i><span id="legT"></span></span></div>
-          <button class="btn" id="tableToggle" type="button"></button>
-        </div>
-        <div class="chart-host" id="charts"></div>
-      </div>
       <div class="info-grid">
         <div class="card about"><h3>${esc(t.ui.about)}</h3><dl id="about"></dl></div>
         <div class="card refs"><h3>${esc(t.ui.ref)}</h3><ul id="refs"></ul><p class="backbone" id="backbone"></p></div>
@@ -276,13 +266,11 @@ function renderSim(keepLayout = false) {
     $('#restartBtn').addEventListener('click', () => { S.idx = 0; updateFrame(); play(); });
     $('#scrub').addEventListener('input', (ev) => { pause(); setIndex(+ev.target.value); });
     $('#speedSel').addEventListener('change', (ev) => { S.speed = +ev.target.value; });
-    $('#tableToggle').addEventListener('click', () => { S.table = !S.table; renderChartsOrTable(); });
   } else {
     const sel = $('#presetSel'); if (sel) sel.innerHTML = presetOptions();
   }
   $('#entName').textContent = E().name;
   $('#armU').textContent = armLabel('untreated'); $('#armT').textContent = armLabel('treated');
-  $('#legU').textContent = armLabel('untreated'); $('#legT').textContent = armLabel('treated');
   $('#entShort').textContent = E().short;
   host.querySelectorAll('[data-arm]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.arm === S.arm)));
   // parameters
@@ -307,42 +295,7 @@ function renderSim(keepLayout = false) {
   $('#about').innerHTML = ['def', 'mech', 'dx', 'tx'].map((k) => `<div><dt>${esc(t.ui[k])}</dt><dd>${esc(E()[k])}</dd></div>`).join('');
   $('#refs').innerHTML = E().ref.map((r) => `<li>${esc(r)}</li>`).join('');
   $('#backbone').textContent = t.mode[S.mode].backbone;
-  $('#tableToggle').textContent = S.table ? t.ui.showCharts : t.ui.showTable;
-  renderChartsOrTable();
   updateFrame();
-}
-
-// Minimum visible span per variable so small wiggles are not exaggerated.
-const DOMAIN = { psa: [0, 4], V: [0, 2], survival: [0, 100], css: [0, 100], os: [0, 100], pM: [0, 100] };
-function panels() {
-  return ent().series.map((sd) => ({
-    key: sd.key, sd, label: E().s[sd.key], unit: unitLabel(sd.unit), model: isModelTagged(S.entity, sd.key),
-    untreated: RES.untreated.s[sd.key], treated: RES.treated.s[sd.key], domain: DOMAIN[sd.key] ?? (sd.unit === '%' ? [0, 100] : [sd.min ?? undefined, undefined]),
-  }));
-}
-
-function renderChartsOrTable() {
-  const host = $('#charts');
-  if (!host) return;
-  const t = T();
-  $('#tableToggle').textContent = S.table ? t.ui.showCharts : t.ui.showTable;
-  if (S.table) {
-    chartCtl = null;
-    const ps = panels();
-    const stride = Math.max(1, Math.round(RES.untreated.t.length / 40));
-    let rows = '';
-    for (let i = 0; i < RES.untreated.t.length; i += stride) {
-      rows += `<tr><td>${esc(fmtTime(RES.untreated.t[i]))}</td>${ps.map((p) => `<td>${seriesText(p.sd, p.untreated[i])}</td><td>${seriesText(p.sd, p.treated[i])}</td>`).join('')}</tr>`;
-    }
-    host.innerHTML = `<div class="datatable-wrap"><table class="data"><caption>${esc(t.ui.tableCaption(E().name))}</caption><thead><tr><th rowspan="2">${esc(t.ui.tableTime)}</th>${ps.map((p) => `<th colspan="2">${esc(p.label)}${p.unit ? ' (' + esc(p.unit) + ')' : ''}</th>`).join('')}</tr><tr>${ps.map(() => `<th>${esc(armLabel('untreated'))}</th><th>${esc(armLabel('treated'))}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>`;
-    return;
-  }
-  chartCtl = renderCharts(host, {
-    t: RES.untreated.t, panels: panels(), active: S.arm, index: S.idx,
-    fmtNum, fmtTime: (x) => fmtTime(x), axisLabel: t.unitAxis[ent().unit], modelLabel: t.ui.model,
-    ariaLabel: `${t.ui.charts}: ${E().name}`,
-    onScrub: (i) => { pause(); setIndex(i); },
-  });
 }
 
 /** Everything that depends on the current time index. */
@@ -391,7 +344,6 @@ function updateFrame() {
   const evs = res.events.filter((e) => e.t <= now + 1e-9);
   $('#log').innerHTML = evs.length ? evs.map((e, k) => `<li class="${k === evs.length - 1 ? 'latest' : ''}"><time>${esc(fmtTime(e.t))}</time><span>${esc(evText(S.entity, e))}</span></li>`).join('') : `<li class="empty">${esc(t.ui.emptyLog)}</li>`;
   const lg = $('#log'); lg.scrollTop = lg.scrollHeight;
-  if (chartCtl) chartCtl.setIndex(i);
 }
 
 // ---------------------------------------------------------------------------
@@ -485,9 +437,6 @@ function renderAll() {
   if (S.view === 'compare') renderCompare();
   if (S.view === 'quiz') renderQuiz();
 }
-
-let resizeTimer = null;
-window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => { if (S.view === 'sim' && !S.table) renderChartsOrTable(); }, 150); });
 
 function boot() {
   const q = new URLSearchParams(location.search);
