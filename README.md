@@ -215,6 +215,14 @@ The tests check every simulation in both arms (finite, bounded values; extremes 
 - de Bono J, et al. Olaparib for metastatic castration-resistant prostate cancer (PROfound). N Engl J Med. 2020;382:2091–102; Hussain M, et al. N Engl J Med. 2020;383:2345–57.
 - Sartor O, et al. Lutetium-177–PSMA-617 for metastatic castration-resistant prostate cancer (VISION). N Engl J Med. 2021;385:1091–103.
 
+## References and drawings
+
+Circled numbers in the page open the source of a fact.
+
+- Hommerding O et al. Low heterogeneity of tumor grades in multiple MRI-targeted prostate biopsies argues for the aggregate method of grading. *Virchows Arch*, 2026. https://pmc.ncbi.nlm.nih.gov/articles/PMC12916981/
+
+Drawings are original vector work; no figure was copied or traced. The model and its values did not change with the redesign.
+
 ## Licence
 
 MIT © 2026 Feras Elhissi. See [LICENSE](LICENSE).

@@ -55,7 +55,8 @@ function prostateView(d, T, lang) {
   // rectum
   const rk = d.stage && RANK[d.stage] >= 6;
   parts.push(`<path class="rectum${rk ? ' invaded' : ''}" d="M${CX - 66} ${CY + 92} C${CX - 66} ${CY + 78} ${CX + 66} ${CY + 78} ${CX + 66} ${CY + 92} L${CX + 66} ${CY + 122} C${CX + 66} ${CY + 140} ${CX - 66} ${CY + 140} ${CX - 66} ${CY + 122}Z"/>`);
-  parts.push(`<text class="lab small" x="${CX}" y="${CY + 116}" text-anchor="middle">${esc(P.rectum)}</text>`);
+  parts.push(`<path class="rectum-l" d="M${CX - 48} ${CY + 104} Q${CX - 20} ${CY + 92} ${CX} ${CY + 98} T${CX + 48} ${CY + 104} Q${CX + 24} ${CY + 126} ${CX} ${CY + 122} T${CX - 48} ${CY + 104}Z"/>`);
+  parts.push(`<text class="lab small" style="fill:#fff;font-weight:600" x="${CX}" y="${CY + 116}" text-anchor="middle">${esc(P.rectum)}</text>`);
   // seminal vesicles (posterolateral, at the base)
   const sv = d.stage && RANK[d.stage] >= 5;
   for (const side of [-1, 1]) parts.push(`<ellipse class="sv${sv && side === -1 ? ' invaded' : ''}" cx="${CX + side * 98}" cy="${CY + 84}" rx="28" ry="11" transform="rotate(${side * -18} ${CX + side * 98} ${CY + 84})"/>`);
@@ -75,6 +76,8 @@ function prostateView(d, T, lang) {
     const g = [];
     g.push(`<path class="gland" d="${glandPath()}"/>`);
     g.push(`<path class="zone pz" d="${pzPath()}"/>`);
+    // glandular ducts of the peripheral zone, running towards the urethra
+    g.push(`<path class="acini" d="${Array.from({ length: 17 }, (_, i) => { const a = 0.12 + (i / 16) * 2.9; const c = Math.cos(a), s = Math.sin(a); return `M${f1(CX + c * 100)} ${f1(CY + s * 62)}L${f1(CX + c * 84)} ${f1(CY + 4 + s * 47)}`; }).join('')}"/>`);
     // transition zone: two lobes around the urethra; central zone: posterior wedge around the ejaculatory ducts
     g.push(`<ellipse class="zone tz" cx="${CX - 30}" cy="${CY - 18}" rx="34" ry="28"/><ellipse class="zone tz" cx="${CX + 30}" cy="${CY - 18}" rx="34" ry="28"/>`);
     g.push(`<path class="zone cz" d="M${CX - 40} ${CY + 30} Q${CX} ${CY + 4} ${CX + 40} ${CY + 30} Q${CX} ${CY + 46} ${CX - 40} ${CY + 30}Z"/>`);
