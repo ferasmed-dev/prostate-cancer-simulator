@@ -8,15 +8,29 @@ const f1 = (x) => x.toFixed(1);
 const RANK = { T1c: 0, T2a: 1, T2b: 2, T2c: 3, T3a: 4, T3b: 5, T4: 6 };
 
 const CX = 168; const CY = 146; // gland centre
-/** Chestnut-shaped gland outline: wider anteriorly-laterally, flattened posteriorly against the rectum. */
+/** Outline of a real prostate cut across its middle, relative to the gland centre. Human Reference Atlas 3D model
+ *  (Visible Human; HuBMAP, CC BY 4.0), widened slightly to the usual chestnut proportions. */
+const OUTLINE = [[-103.0, -21.7], [-102.5, -34.2], [-100.5, -45.7], [-97.0, -55.6], [-91.6, -63.9], [-85.7, -68.8], [-71.0, -76.1], [-35.7, -79.3], [-7.2, -89.0], [-0.1, -88.1], [7.9, -89.0], [34.1, -78.8], [45.5, -77.6], [63.4, -77.6], [73.3, -75.7], [80.9, -72.4], [91.2, -64.8], [96.6, -57.3], [100.7, -47.6], [103.0, -36.1], [102.8, -11.4], [95.7, 22.0], [92.1, 34.3], [82.3, 52.0], [74.4, 61.6], [61.0, 71.8], [46.7, 77.2], [26.4, 80.3], [-9.3, 81.0], [-31.2, 79.9], [-52.4, 75.5], [-63.5, 70.0], [-71.8, 63.4], [-79.0, 55.6], [-90.3, 36.7], [-100.6, -3.1]];
 function glandPath(s = 1) {
-  const p = (x, y) => `${f1(CX + x * s)} ${f1(CY + y * s)}`;
-  return `M${p(0, -88)} C${p(70, -90)} ${p(118, -48)} ${p(118, 4)} C${p(118, 52)} ${p(80, 80)} ${p(0, 78)} C${p(-80, 80)} ${p(-118, 52)} ${p(-118, 4)} C${p(-118, -48)} ${p(-70, -90)} ${p(0, -88)}Z`;
+  const q = OUTLINE.map(([x, y]) => [CX + x * s, CY + y * s]); const n = q.length;
+  let d = `M${f1(q[0][0])} ${f1(q[0][1])}`;
+  for (let i = 0; i < n; i++) {
+    const A = q[(i + n - 1) % n]; const B = q[i]; const C = q[(i + 1) % n]; const D = q[(i + 2) % n];
+    d += `C${f1(B[0] + (C[0] - A[0]) / 6)} ${f1(B[1] + (C[1] - A[1]) / 6)} ${f1(C[0] - (D[0] - B[0]) / 6)} ${f1(C[1] - (D[1] - B[1]) / 6)} ${f1(C[0])} ${f1(C[1])}`;
+  }
+  return `${d}Z`;
 }
-/** Peripheral zone: posterior and lateral crescent. */
-function pzPath() {
-  const p = (x, y) => `${f1(CX + x)} ${f1(CY + y)}`;
-  return `M${p(-112, -14)} C${p(-118, 52)} ${p(-80, 78)} ${p(0, 76)} C${p(80, 78)} ${p(118, 52)} ${p(112, -14)} C${p(96, 20)} ${p(60, 44)} ${p(0, 46)} C${p(-60, 44)} ${p(-96, 20)} ${p(-112, -14)}Z`;
+// The drawing is rebuilt on every step, so the picture is kept and moved instead of loading again.
+let picture = null;
+function placePicture(host) {
+  const g = host.querySelector('[data-prostate]');
+  if (!g) return;
+  if (!picture) {
+    picture = document.createElementNS('http://www.w3.org/2000/svg', 'image');
+    const at = { href: new URL('../assets/prostate.webp', import.meta.url).href, x: CX - 103, y: CY - 91, width: 206, height: 172, preserveAspectRatio: 'none' };
+    for (const [k, v] of Object.entries(at)) picture.setAttribute(k, v);
+  }
+  g.append(picture);
 }
 
 function fmt(lang, v, d) { return new Intl.NumberFormat(lang === 'es' ? 'es-ES' : 'en-GB', { maximumFractionDigits: d, minimumFractionDigits: d }).format(v); }
@@ -39,7 +53,7 @@ function prostateView(d, T, lang) {
   const P = T.ui.pros;
   const K = 0.92; // gland drawing scale
   const X = (x) => CX + (x - CX) * K; const Y = (y) => CY + (y - CY) * K;
-  const TX = CX - 62; const TY = CY + 46; // tumour / index lesion site (left posterolateral peripheral zone, unscaled)
+  const TX = CX - 54; const TY = CY + 38; // tumour / index lesion site (left posterolateral peripheral zone, unscaled)
   const parts = [];
   const below = []; // one line of text under the rectum
   parts.push(`<rect class="pelvis" x="0" y="0" width="480" height="340" rx="8"/>`);
@@ -75,14 +89,8 @@ function prostateView(d, T, lang) {
   } else {
     const g = [];
     g.push(`<path class="gland" d="${glandPath()}"/>`);
-    g.push(`<path class="zone pz" d="${pzPath()}"/>`);
-    // glandular ducts of the peripheral zone, running towards the urethra
-    g.push(`<path class="acini" d="${Array.from({ length: 17 }, (_, i) => { const a = 0.12 + (i / 16) * 2.9; const c = Math.cos(a), s = Math.sin(a); return `M${f1(CX + c * 100)} ${f1(CY + s * 62)}L${f1(CX + c * 84)} ${f1(CY + 4 + s * 47)}`; }).join('')}"/>`);
-    // transition zone: two lobes around the urethra; central zone: posterior wedge around the ejaculatory ducts
-    g.push(`<ellipse class="zone tz" cx="${CX - 30}" cy="${CY - 18}" rx="34" ry="28"/><ellipse class="zone tz" cx="${CX + 30}" cy="${CY - 18}" rx="34" ry="28"/>`);
-    g.push(`<path class="zone cz" d="M${CX - 40} ${CY + 30} Q${CX} ${CY + 4} ${CX + 40} ${CY + 30} Q${CX} ${CY + 46} ${CX - 40} ${CY + 30}Z"/>`);
-    g.push(`<path class="zone afms" d="M${CX - 60} ${CY - 66} Q${CX} ${CY - 96} ${CX + 60} ${CY - 66} Q${CX} ${CY - 52} ${CX - 60} ${CY - 66}Z"/>`);
-    g.push(`<circle class="urethra" cx="${CX}" cy="${CY - 26}" r="8"/>`);
+    // cut face: peripheral, transition and central zones, anterior stroma, urethra and ejaculatory ducts
+    g.push('<g data-prostate></g>');
     // tumour (peripheral zone, left posterolateral)
     let tr = 0;
     if (!d.hideTumour && d.V > 0.002 && !d.lesion) {
@@ -113,9 +121,9 @@ function prostateView(d, T, lang) {
     }
     parts.push(`<g transform="translate(${CX} ${CY}) scale(${K}) translate(${-CX} ${-CY})">${g.join('')}</g>`);
     // labels (outside the scaled group so text keeps its size)
-    const lx = X(CX + 118) + 8;
+    const lx = X(CX + 106) + 10;
     const lab = (y, ty, tx, text) => `<line class="leader" x1="${f1(lx - 2)}" y1="${f1(y - 4)}" x2="${f1(X(tx))}" y2="${f1(Y(ty))}"/><text class="lab small halo" x="${f1(lx)}" y="${f1(y)}">${esc(text)}</text>`;
-    parts.push(lab(CY - 62, CY - 28, CX + 52, P.tz), lab(CY + 2, CY + 28, CX + 30, P.cz), lab(CY + 46, CY + 52, CX + 92, P.pz));
+    parts.push(lab(CY - 62, CY - 22, CX + 48, P.tz), lab(CY + 2, CY + 20, CX + 36, P.cz), lab(CY + 46, CY + 50, CX + 68, P.pz));
     parts.push(`<text class="lab small halo" x="${CX}" y="${f1(Y(CY - 88) - 8)}" text-anchor="middle">${esc(P.urethra)}</text>`);
     if (d.lesion) parts.push(`<text class="lab val halo" x="${f1(X(TX) - Math.max(sz, 4) - 6)}" y="${f1(Y(TY) + 4)}" text-anchor="end">PI-RADS ${d.lesion}</text>`);
     if (tr && d.focal) parts.push(`<text class="lab small halo" x="${f1(X(TX))}" y="${f1(Y(TY - tr - 14) - 4)}" text-anchor="middle">${esc(P.focal)}</text>`);
@@ -139,4 +147,5 @@ function prostateView(d, T, lang) {
 export function renderSchematic(host, desc, T, lang, title) {
   const r = prostateView(desc, T, lang);
   host.innerHTML = `<svg class="schem ${desc.kind}" viewBox="${r.viewBox}" role="img" aria-label="${esc(title)}"><title>${esc(title)}</title>${r.body}</svg>`;
+  placePicture(host);
 }

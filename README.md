@@ -221,7 +221,9 @@ Circled numbers in the page open the source of a fact.
 
 - Hommerding O et al. Low heterogeneity of tumor grades in multiple MRI-targeted prostate biopsies argues for the aggregate method of grading. *Virchows Arch*, 2026. https://pmc.ncbi.nlm.nih.gov/articles/PMC12916981/
 
-Drawings are original vector work; no figure was copied or traced. The model and its values did not change with the redesign.
+- Human Reference Atlas 3D reference organs (HuBMAP, CC BY 4.0, by Kristen Browne and Heidi Schlehlein, built from the Visible Human): [Prostate, Male v1.2](https://doi.org/10.48539/HBM545.CTNV.442). Cut, coloured, lit and rendered in Blender for this simulator (`assets/`); colours and surface texture are ours.
+
+The other drawings are original vector work; no figure was copied or traced. The model and its values did not change with the redesign.
 
 ## Licence
 
